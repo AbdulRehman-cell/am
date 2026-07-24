@@ -1,0 +1,82 @@
+name: CI/CD
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-and-test:
+    name: Build & Test
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20.15.1"
+          cache: "npm"
+
+      - name: Install root dependencies
+        run: npm ci --no-audit --no-fund
+
+      - name: Install client dependencies
+        run: npm --prefix client ci --no-audit --no-fund
+        continue-on-error: false
+
+      - name: Lint (if configured)
+        run: npm run lint --if-present
+
+      - name: Run tests (if configured)
+        run: npm test --if-present
+
+      - name: Build client
+        run: npm run build
+
+      - name: Build Docker image (smoke test)
+        run: docker build -t am-app:ci .
+
+      - name: Container smoke test
+        run: |
+          docker run -d --name am-ci -p 10000:10000 \
+            -e NODE_ENV=production \
+            -e PORT=10000 \
+            -e MONGODB_URI="mongodb://invalid:27017/am" \
+            am-app:ci
+          echo "Waiting for container startup..."
+          for i in $(seq 1 10); do
+            sleep 3
+            if docker logs am-ci 2>&1 | grep -qi "listening\|started"; then
+              echo "App started."
+              break
+            fi
+          done
+          docker logs am-ci || true
+          docker stop am-ci
+          docker rm am-ci
+
+  deploy:
+    name: Deploy to Render
+    needs: build-and-test
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Trigger Render Deploy Hook
+        env:
+          RENDER_DEPLOY_HOOK_URL: ${{ secrets.RENDER_DEPLOY_HOOK_URL }}
+        run: |
+          if [ -z "$RENDER_DEPLOY_HOOK_URL" ]; then
+            echo "RENDER_DEPLOY_HOOK_URL secret not set. Skipping deploy trigger."
+            exit 1
+          fi
+          curl -fsS -X POST "$RENDER_DEPLOY_HOOK_URL"

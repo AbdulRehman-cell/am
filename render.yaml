@@ -1,0 +1,30 @@
+# Render Blueprint — https://render.com/docs/blueprint-spec
+# Deploy via: Render Dashboard -> New -> Blueprint -> select this repo
+services:
+  - type: web
+    name: am-app
+    runtime: docker
+    plan: starter
+    region: oregon
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    healthCheckPath: /api/health
+    autoDeploy: true
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: PORT
+        value: "10000"
+      - key: MONGODB_URI
+        sync: false
+      - key: CLIENT_ORIGIN
+        sync: false
+
+databases:
+  - name: am-mongo
+    databaseName: am
+    plan: starter
+    # NOTE: Render's managed "databases" section is Postgres-only.
+    # For MongoDB, use MongoDB Atlas (free tier) and paste the connection
+    # string into the MONGODB_URI env var above. This block is left as
+    # documentation; remove it if not using Render Postgres elsewhere.

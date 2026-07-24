@@ -1,0 +1,54 @@
+# Local development / self-hosted stack (Render uses render.yaml instead).
+# Run: docker compose up --build
+version: "3.9"
+
+services:
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: am-app:local
+    container_name: am-app
+    restart: unless-stopped
+    ports:
+      - "10000:10000"
+    environment:
+      NODE_ENV: production
+      PORT: "10000"
+      MONGODB_URI: mongodb://mongo:27017/am
+      CLIENT_ORIGIN: http://localhost:10000
+    depends_on:
+      mongo:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:10000/api/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+    networks:
+      - am-net
+
+  mongo:
+    image: mongo:7.0.12
+    container_name: am-mongo
+    restart: unless-stopped
+    environment:
+      MONGO_INITDB_DATABASE: am
+    volumes:
+      - mongo-data:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping')"]
+      interval: 20s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    networks:
+      - am-net
+
+volumes:
+  mongo-data:
+
+networks:
+  am-net:
+    driver: bridge

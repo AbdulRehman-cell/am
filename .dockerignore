@@ -1,5 +1,39 @@
+# Node
 node_modules
 client/node_modules
+npm-debug.log*
+
+# Build output (regenerated in image)
 client/dist
-.git
+client/build
+
+# Env & secrets
 .env
+.env.*
+!.env.example
+
+# Git
+.git
+.gitignore
+
+# Docs
+README.md
+DEPLOY.md
+*.md
+
+# CI/CD
+.github
+
+# OS/editor
+.DS_Store
+.vscode
+.idea
+
+# Docker
+Dockerfile
+docker-compose.yml
+.dockerignore
+
+# Logs
+*.log
+logs
